@@ -37,6 +37,8 @@ resource "aws_lb_target_group" "web" {
 
   health_check {
     path = "/"
+    interval = 10
+    healthy_threshold = 2
   }
 }
 
@@ -49,11 +51,4 @@ resource "aws_lb_listener" "http" {
     type             = "forward"
     target_group_arn = aws_lb_target_group.web.arn
   }
-}
-
-# Temporary: auto scaling will replace this in step C
-resource "aws_lb_target_group_attachment" "web" {
-  target_group_arn = aws_lb_target_group.web.arn
-  target_id        = aws_instance.web.id
-  port             = 80
 }
