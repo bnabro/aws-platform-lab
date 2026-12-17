@@ -23,6 +23,13 @@ Twice a week, a GitHub workflow:
 5. records the time taken, then deletes the copy.
 
 If no drill passes for seven days, an alarm emails me. That includes drills that never ran.
+The first passing drill restored and checked the database in 11.1 minutes.
+
+## Plans on pull requests
+
+A pull request that touches `live/` or `modules/` gets a comment showing exactly what it
+would change in AWS. The role behind it can read but not change anything, and is blocked
+from secrets and from every S3 bucket except the Terraform state. Applying stays manual.
 
 ## Test it
 
@@ -43,7 +50,8 @@ None of this needs an AWS account.
    `gh api repos/bnabro/aws-platform-lab --jq '.owner.id, .id'` prints the two IDs.
 2. `cd live/dev && terraform init && terraform plan -out=tfplan && terraform apply tfplan`
 3. Confirm the alarm subscription from the email AWS sends.
-4. Add the `DRILL_ROLE_ARN` and `DRILL_CLUSTER` outputs as GitHub Actions variables.
+4. Add the `DRILL_ROLE_ARN`, `DRILL_CLUSTER` and `PLAN_ROLE_ARN` outputs as GitHub Actions
+   variables, and the alert email as the secret `ALERT_EMAIL`.
 5. Run **Restore drill** from the Actions tab.
 
 To stop paying for it: `terraform destroy`.

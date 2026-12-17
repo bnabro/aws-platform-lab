@@ -1,0 +1,84 @@
+name: Plan
+
+# Shows what a pull request would change in AWS, as a comment on the pull request.
+# Nothing is applied from here.
+
+on:
+  pull_request:
+    paths: ["live/**", "modules/**", ".github/workflows/plan.yml"]
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dev:
+    # Pull requests from forks get no AWS token, so skip them instead of failing.
+    if: vars.PLAN_ROLE_ARN != '' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: live/dev
+    env:
+      TF_IN_AUTOMATION: "1"
+      TF_VAR_github_owner_id: ${{ github.repository_owner_id }}
+      TF_VAR_github_repo_id: ${{ github.repository_id }}
+      TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.PLAN_ROLE_ARN }}
+          aws-region: us-east-2
+      - run: terraform init -input=false
+
+      # -lock=false because the role cannot write the lock file. A plan only reads.
+      - name: Plan
+        id: plan
+        run: |
+          set +e
+          terraform plan -input=false -lock=false -no-color -detailed-exitcode > plan.txt 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Write the comment
+        env:
+          CODE: ${{ steps.plan.outputs.code }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          case "$CODE" in
+            0) result="No changes to AWS." ;;
+            2) result="$(grep -E '^Plan:' plan.txt || echo 'Changes to AWS.')" ;;
+            *) result="**The plan failed.** See the output below." ;;
+          esac
+          {
+            echo "### Terraform plan for \`live/dev\`"
+            echo
+            echo "$result"
+            echo
+            echo "<details><summary>Full plan</summary>"
+            echo
+            echo '```'
+            tail -c 60000 plan.txt
+            echo '```'
+            echo "</details>"
+            echo
+            echo "For commit ${SHA:0:7}. Nothing has been applied."
+          } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post it on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR" --body-file comment.md --edit-last --create-if-none
+
+      - if: steps.plan.outputs.code == '1'
+        run: exit 1

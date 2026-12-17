@@ -9,3 +9,8 @@ output "DRILL_CLUSTER" {
 output "database_endpoint" {
   value = module.database.endpoint
 }
+
+output "plan_role_arn" {
+  description = "Set this as the repository variable PLAN_ROLE_ARN"
+  value       = aws_iam_role.plan.arn
+}
