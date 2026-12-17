@@ -21,6 +21,7 @@ class FakeAWS:
         self.clusters, self.instances, self.calls, self.asleep = {}, {}, [], 2
         self.add_cluster(SOURCE, {"public.users": ["ada"], "public.designs": ["fuzz", "boost"], "public.empty": []})
         self.backups_stuck = self.lose_table = self.lose_rows = self.lose_marker = self.instance_never_ready = False
+        self.slow_sql_access = 3  # AWS says SQL access is on before it really is
         client = SESSION.create_client("rds", region_name="us-east-2", aws_access_key_id="x", aws_secret_access_key="x")
         self.exceptions = client.exceptions
 
@@ -108,6 +109,9 @@ class FakeAWS:
         if self.asleep:
             self.asleep -= 1
             raise type("DatabaseResumingException", (Exception,), {})("waking up")
+        if name != SOURCE and self.slow_sql_access:
+            self.slow_sql_access -= 1
+            raise type("HttpEndpointNotEnabledException", (Exception,), {})("HttpEndpoint is being enabled")
         tables, sql = self.clusters[name]["tables"], a["sql"]
         value = a["parameters"][0]["value"]["stringValue"] if a["parameters"] else None
         rows = []
@@ -152,6 +156,13 @@ def test_a_good_backup_passes_and_cleans_up(aws):
 def test_a_bad_restore_fails_and_still_cleans_up(aws, problem, message):
     setattr(aws, problem, True)
     with pytest.raises(DrillFailed, match=message):
+        drill(aws).run()
+    assert_only_the_real_database_remains(aws)
+
+
+def test_gives_up_and_says_why_if_sql_access_never_arrives(aws):
+    aws.slow_sql_access = 10_000
+    with pytest.raises(DrillFailed, match="HttpEndpoint is being enabled"):
         drill(aws).run()
     assert_only_the_real_database_remains(aws)
 
