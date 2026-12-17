@@ -34,8 +34,9 @@ resource "aws_rds_cluster_parameter_group" "this" {
   family = "aurora-postgresql${var.major_version}"
 
   parameter {
-    name  = "rds.force_ssl"
-    value = "1"
+    name         = "rds.force_ssl"
+    value        = "1"
+    apply_method = "pending-reboot" # how AWS stores it; anything else shows as a change on every plan
   }
 
   parameter {
