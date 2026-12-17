@@ -17,6 +17,7 @@ variable "github_repo_id" {
 variable "alert_email" {
   description = "Where to send alarms. AWS emails a confirmation link first."
   type        = string
+  sensitive   = true
 }
 
 variable "monthly_budget" {
