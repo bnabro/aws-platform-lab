@@ -18,3 +18,9 @@ variable "alert_email" {
   description = "Where to send alarms. AWS emails a confirmation link first."
   type        = string
 }
+
+variable "monthly_budget" {
+  description = "Email when the whole account is heading past this many dollars a month"
+  type        = string
+  default     = "20"
+}

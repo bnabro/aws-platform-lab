@@ -2,3 +2,5 @@
 *.tfstate*
 *.tfvars
 ansible/inventory.ini
+.DS_Store
+tfplan
