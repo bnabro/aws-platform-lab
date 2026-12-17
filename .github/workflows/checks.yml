@@ -1,0 +1,43 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # No AWS account or credentials needed: the module tests use a mock provider.
+  terraform:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+      - run: terraform fmt -check -recursive modules live
+      - name: Test the modules
+        run: |
+          for module in modules/*/; do
+            echo "::group::$module"
+            (cd "$module" && terraform init -input=false && terraform validate && terraform test) || exit 1
+            echo "::endgroup::"
+          done
+      - name: Validate the environments
+        run: |
+          for environment in live/*/; do
+            (cd "$environment" && terraform init -input=false -backend=false && terraform validate) || exit 1
+          done
+
+  drill:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: drill
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q

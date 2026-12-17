@@ -1,0 +1,30 @@
+name: Restore drill
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 9 * * 1,4" # Mondays and Thursdays, 09:23 UTC
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency: restore-drill
+
+jobs:
+  drill:
+    if: github.ref == 'refs/heads/main' && vars.DRILL_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r drill/requirements.txt
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.DRILL_ROLE_ARN }}
+          role-duration-seconds: 10800
+          aws-region: us-east-2
+      - run: python drill/restore_drill.py "${{ vars.DRILL_CLUSTER }}"

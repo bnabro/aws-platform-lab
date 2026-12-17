@@ -1,0 +1,49 @@
+# AWS platform lab
+
+The shared cloud foundation for my projects: a private network, a Postgres database,
+and an automated drill that proves the database can be recovered.
+
+| Folder | Holds |
+|---|---|
+| `modules/network` | A network across 2 or 3 zones, in three layers: public, private and data. The data layer has no route to the internet |
+| `modules/postgres` | Aurora Postgres: encrypted, private, password managed by AWS, pauses when idle |
+| `live/dev` | The dev environment, built from those modules |
+| `drill/` | The restore drill |
+| `docs/decisions/` | Why things are the way they are |
+| `terraform/`, `ansible/`, `k8s/` | Earlier lab work: a load-balanced, auto-scaling web tier, configured with Ansible, and Kubernetes manifests |
+
+## The restore drill
+
+Twice a week, a GitHub workflow:
+
+1. writes a marker row to the database,
+2. waits until the backup covers it,
+3. restores that backup into a separate cluster,
+4. checks the marker and every table,
+5. records the time taken, then deletes the copy.
+
+If no drill passes for seven days, an alarm emails me. That includes drills that never ran.
+
+## Test it
+
+None of this needs an AWS account.
+
+    (cd modules/network && terraform init && terraform test)
+    (cd modules/postgres && terraform init && terraform test)
+    (cd drill && pip install -r requirements.txt && python3 -m pytest -q)
+
+## Run the dev environment
+
+1. Create `live/dev/terraform.tfvars` (ignored by git):
+
+       github_owner_id = "..."
+       github_repo_id  = "..."
+       alert_email     = "..."
+
+   `gh api repos/bnabro/aws-platform-lab --jq '.owner.id, .id'` prints the two IDs.
+2. `cd live/dev && terraform init && terraform plan -out=tfplan && terraform apply tfplan`
+3. Confirm the alarm subscription from the email AWS sends.
+4. Add the `DRILL_ROLE_ARN` and `DRILL_CLUSTER` outputs as GitHub Actions variables.
+5. Run **Restore drill** from the Actions tab.
+
+To stop paying for it: `terraform destroy`.
