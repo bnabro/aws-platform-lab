@@ -50,18 +50,29 @@ class Drill:
             self.sleep(every)
 
     def sql(self, cluster, statement, **values):
-        """Run SQL over HTTPS. A paused database needs a moment to wake, so try again if it says so."""
+        """Run SQL over HTTPS, trying again if the database says it is waking up or still being set up.
+
+        AWS can report SQL access as enabled on a new cluster minutes before it works,
+        so the only answer worth trusting is a query that succeeds.
+        """
+        reason = "no answer yet"
+
         def attempt():
+            nonlocal reason
             try:
                 return self.data.execute_statement(
                     resourceArn=cluster["DBClusterArn"], secretArn=cluster["MasterUserSecret"]["SecretArn"],
                     database=self.database, sql=statement,
                     parameters=[{"name": k, "value": {"stringValue": v}} for k, v in values.items()])
             except Exception as error:
-                if "DatabaseResuming" in type(error).__name__ or "resuming" in str(error).lower():
-                    return None
-                raise
-        rows = self.wait("the database to wake up", attempt, minutes=3, every=5).get("records", [])
+                if not any(name in type(error).__name__ for name in ("DatabaseResuming", "HttpEndpointNotEnabled")):
+                    raise
+                reason = str(error)
+                return None
+        try:
+            rows = self.wait("the database to answer", attempt, minutes=10, every=10).get("records", [])
+        except DrillFailed as failure:
+            raise DrillFailed(f"{failure}. Last reply: {reason}") from None
         return [next(iter(row[0].values())) for row in rows]
 
     def count_rows(self, cluster):
