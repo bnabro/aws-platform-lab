@@ -24,10 +24,12 @@ data "aws_iam_policy_document" "plan_trust" {
       values   = ["sts.amazonaws.com"]
     }
 
+    # Matched on GitHub's permanent numeric IDs. The names in the claim change when an
+    # account or repository is renamed; the IDs never do, and are never reused.
     condition {
-      test     = "StringEquals"
+      test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${local.repo[0]}@${var.github_owner_id}/${local.repo[1]}@${var.github_repo_id}:pull_request"]
+      values   = ["repo:*@${var.github_owner_id}/*@${var.github_repo_id}:pull_request"]
     }
   }
 }
