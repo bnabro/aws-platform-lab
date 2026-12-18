@@ -47,7 +47,7 @@ None of this needs an AWS account.
        github_repo_id  = "..."
        alert_email     = "..."
 
-   `gh api repos/bnabro/aws-platform-lab --jq '.owner.id, .id'` prints the two IDs.
+   `gh api repos/noahafenton/aws-platform-lab --jq '.owner.id, .id'` prints the two IDs.
 2. `cd live/dev && terraform init && terraform plan -out=tfplan && terraform apply tfplan`
 3. Confirm the alarm subscription from the email AWS sends.
 4. Add the `DRILL_ROLE_ARN`, `DRILL_CLUSTER` and `PLAN_ROLE_ARN` outputs as GitHub Actions
