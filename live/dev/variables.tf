@@ -1,9 +1,3 @@
-variable "github_repo" {
-  description = "Repository whose main branch may run the restore drill, as owner/name"
-  type        = string
-  default     = "bnabro/aws-platform-lab"
-}
-
 variable "github_owner_id" {
   description = "Numeric GitHub owner ID"
   type        = string

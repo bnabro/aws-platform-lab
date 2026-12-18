@@ -9,7 +9,6 @@ data "aws_iam_openid_connect_provider" "github" {
 }
 
 locals {
-  repo   = split("/", var.github_repo)
   rds    = "arn:aws:rds:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}"
   source = module.database.cluster_arn
 
@@ -34,10 +33,12 @@ data "aws_iam_policy_document" "drill_trust" {
       values   = ["sts.amazonaws.com"]
     }
 
+    # Matched on GitHub's permanent numeric IDs. The names in the claim change when an
+    # account or repository is renamed; the IDs never do, and are never reused.
     condition {
-      test     = "StringEquals"
+      test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${local.repo[0]}@${var.github_owner_id}/${local.repo[1]}@${var.github_repo_id}:ref:refs/heads/main"]
+      values   = ["repo:*@${var.github_owner_id}/*@${var.github_repo_id}:ref:refs/heads/main"]
     }
   }
 }
